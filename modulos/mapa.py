@@ -7,7 +7,7 @@ def render_mapa(supabase):
     st.subheader("🗺️ Monitoreo Táctico y Geocerca de 1 km (Vehículos Robados)")
     st.write("Radar Táctico en Vivo: Geolocalización automática de la unidad móvil en terreno.")
 
-    # Componente HTML para capturar la ubicación real del celular y recargar con parámetros seguros
+    # Componente HTML para capturar la ubicación real del celular
     geo_script = """
     <div style="padding: 10px; background-color: #f8f9fa; border-radius: 8px; border: 1px solid #dcdcdc; text-align: center;">
         <p id="geo-info" style="font-size: 14px; font-weight: bold; color: #333; margin-bottom: 8px;">📡 Presiona para sincronizar el GPS de tu celular:</p>
@@ -25,35 +25,38 @@ def render_mapa(supabase):
         navigator.geolocation.getCurrentPosition((pos) => {
             const lat = pos.coords.latitude;
             const lon = pos.coords.longitude;
-            info.innerHTML = "✅ ¡Ubicación detectada con éxito! Lat: " + lat.toFixed(4) + ", Lon: " + lon.toFixed(4);
+            info.innerHTML = "✅ ¡Ubicación detectada! Lat: " + lat.toFixed(4) + ", Lon: " + lon.toFixed(4);
             
-            // Redirigir de forma segura enviando los parámetros de posición a la URL
+            // Redirigir pasando las coordenadas por parámetros URL
             const cleanUrl = window.parent.location.href.split('?')[0];
             window.parent.location.href = cleanUrl + "?lat=" + lat + "&lon=" + lon;
         }, (err) => {
-            info.innerHTML = "⚠️ Permiso denegado o GPS desactivado. Actívalo en la configuración de tu celular.";
+            info.innerHTML = "⚠️ Permiso denegado o GPS desactivado.";
         }, { enableHighAccuracy: true });
     }
     </script>
     """
     components.html(geo_script, height=110)
 
-    # Lectura robusta de parámetros URL en Streamlit
+    # Lectura directa y segura de query_params en Streamlit
+    query_params = st.query_params
+    
+    # Extraer lat y lon de la URL de forma robusta
     try:
-        query_params = st.query_params
-        lat_val = query_params.get("lat")
-        lon_val = query_params.get("lon")
+        lat_url = query_params.get("lat")
+        lon_url = query_params.get("lon")
         
-        lat_centro = float(lat_val) if lat_val is not None else -32.7485
-        lon_centro = float(lon_val) if lon_val is not None else -70.7265
+        lat_default = float(lat_url) if lat_url else -32.7485
+        lon_default = float(lon_url) if lon_url else -70.7265
     except Exception:
-        lat_centro = -32.7485
-        lon_centro = -70.7265
+        lat_default, lon_default = -32.7485, -70.7265
 
     col_m1, col_m2 = st.columns(2)
     with col_m1:
         st.markdown(f"### 📍 Tu Posición Actual en Ruta")
-        st.success(f"Lat: **{lat_centro:.4f}** | Lon: **{lon_centro:.4f}**")
+        # Permitir ajuste o visualizar el valor exacto capturado
+        lat_centro = st.number_input("Latitud Activa", value=lat_default, format="%.4f")
+        lon_centro = st.number_input("Longitud Activa", value=lon_default, format="%.4f")
     
     with col_m2:
         st.markdown("### 🚨 Estado de la Geocerca")
