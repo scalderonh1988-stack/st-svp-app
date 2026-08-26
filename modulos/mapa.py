@@ -38,7 +38,7 @@ def render_mapa(supabase):
     """
     components.html(geo_script, height=110)
 
-    # Capturar coordenadas si vienen desde el botón del GPS o usar valores por defecto de San Felipe
+    # Asegurar que tome los parámetros de la URL enviados por el botón GPS
     query_params = st.query_params
     lat_centro = float(query_params.get("lat", -32.7485))
     lon_centro = float(query_params.get("lon", -70.7265))
