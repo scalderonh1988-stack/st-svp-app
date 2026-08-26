@@ -7,7 +7,7 @@ def render_mapa(supabase):
     st.subheader("🗺️ Monitoreo Táctico y Geocerca de 1 km (Vehículos Robados)")
     st.write("Radar Táctico en Vivo: Geolocalización automática de la unidad móvil en terreno.")
 
-    # Componente HTML inteligente para capturar la ubicación real del celular de forma automática
+    # Componente HTML para capturar la ubicación real del celular y recargar con parámetros seguros
     geo_script = """
     <div style="padding: 10px; background-color: #f8f9fa; border-radius: 8px; border: 1px solid #dcdcdc; text-align: center;">
         <p id="geo-info" style="font-size: 14px; font-weight: bold; color: #333; margin-bottom: 8px;">📡 Presiona para sincronizar el GPS de tu celular:</p>
@@ -27,9 +27,9 @@ def render_mapa(supabase):
             const lon = pos.coords.longitude;
             info.innerHTML = "✅ ¡Ubicación detectada con éxito! Lat: " + lat.toFixed(4) + ", Lon: " + lon.toFixed(4);
             
-            // Recargamos automáticamente la app de Streamlit pasando las coordenadas por parámetros URL
-            const currentUrl = window.parent.location.href.split('?')[0];
-            window.parent.location.href = currentUrl + "?lat=" + lat + "&lon=" + lon;
+            // Redirigir de forma segura enviando los parámetros de posición a la URL
+            const cleanUrl = window.parent.location.href.split('?')[0];
+            window.parent.location.href = cleanUrl + "?lat=" + lat + "&lon=" + lon;
         }, (err) => {
             info.innerHTML = "⚠️ Permiso denegado o GPS desactivado. Actívalo en la configuración de tu celular.";
         }, { enableHighAccuracy: true });
@@ -38,10 +38,17 @@ def render_mapa(supabase):
     """
     components.html(geo_script, height=110)
 
-    # Asegurar que tome los parámetros de la URL enviados por el botón GPS
-    query_params = st.query_params
-    lat_centro = float(query_params.get("lat", -32.7485))
-    lon_centro = float(query_params.get("lon", -70.7265))
+    # Lectura robusta de parámetros URL en Streamlit
+    try:
+        query_params = st.query_params
+        lat_val = query_params.get("lat")
+        lon_val = query_params.get("lon")
+        
+        lat_centro = float(lat_val) if lat_val is not None else -32.7485
+        lon_centro = float(lon_val) if lon_val is not None else -70.7265
+    except Exception:
+        lat_centro = -32.7485
+        lon_centro = -70.7265
 
     col_m1, col_m2 = st.columns(2)
     with col_m1:
@@ -90,12 +97,18 @@ def render_mapa(supabase):
         else:
             st.info("ℹ️ No hay vehículos con encargo por robo en la Lista Negra. Ve a la Pestaña 2 y marca una patente como robada para ver el objetivo en el radar.")
 
-        # Construir el mapa uniendo tu posición y los objetivos
+        # Construir el mapa uniendo tu posición GPS real y los objetivos
         df_base_mapa = pd.DataFrame(datos_alerta) if res_robados.data else pd.DataFrame(columns=["Patente", "Propietario", "Distancia (km)", "lat", "lon"])
         
         df_mapa_total = pd.concat([
             df_base_mapa, 
-            pd.DataFrame([{"Patente": "📍 TÚ (GPS Real)", "Propietario": "Dispositivo en Terreno", "Distancia (km)": 0.0, "lat": lat_centro, "lon": lon_centro}])
+            pd.DataFrame([{
+                "Patente": "📍 TÚ (GPS Real)", 
+                "Propietario": "Dispositivo en Terreno", 
+                "Distancia (km)": 0.0, 
+                "lat": lat_centro, 
+                "lon": lon_centro
+            }])
         ], ignore_index=True)
 
         st.markdown("### 📍 Mapa Táctico en Vivo (Tu Ubicación vs Objetivos)")
