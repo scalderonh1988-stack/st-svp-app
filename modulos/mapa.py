@@ -1,18 +1,47 @@
 import streamlit as st
 import pandas as pd
 import math
+import streamlit.components.v1 as components
 
 def render_mapa(supabase):
     st.subheader("🗺️ Monitoreo Táctico y Geocerca de 1 km (Vehículos Robados)")
-    st.write("Radar Táctico Activo: Control de posición en tiempo real para simulación y terreno.")
+    st.write("Radar Táctico en Vivo: Geolocalización automática de la unidad móvil en terreno.")
 
-    # Usamos la barra lateral para un control deslizante ultra fluido de la posición móvil
-    st.sidebar.markdown("---")
-    st.sidebar.markdown("### 🕹️ Panel Táctico GPS Móvil")
-    
-    # Sliders de precisión para mover tu posición exacta en vivo en el mapa
-    lat_centro = st.sidebar.slider("Latitud Móvil (GPS)", min_value=-32.7800, max_value=-32.7100, value=-32.7485, step=0.0005)
-    lon_centro = st.sidebar.slider("Longitud Móvil (GPS)", min_value=-70.7600, max_value=-70.6900, value=-70.7265, step=0.0005)
+    # Componente HTML inteligente para capturar la ubicación real del celular de forma automática
+    geo_script = """
+    <div style="padding: 10px; background-color: #f8f9fa; border-radius: 8px; border: 1px solid #dcdcdc; text-align: center;">
+        <p id="geo-info" style="font-size: 14px; font-weight: bold; color: #333; margin-bottom: 8px;">📡 Presiona para sincronizar el GPS de tu celular:</p>
+        <button onclick="fetchLocation()" style="background-color: #28a745; color: white; border: none; padding: 10px 20px; border-radius: 5px; font-weight: bold; cursor: pointer;">📍 Detectar Mi Ubicación Actual</button>
+    </div>
+
+    <script>
+    function fetchLocation() {
+        const info = document.getElementById("geo-info");
+        if (!navigator.geolocation) {
+            info.innerHTML = "❌ Tu navegador no soporta geolocalización.";
+            return;
+        }
+        info.innerHTML = "🛰️ Conectando con los satélites GPS...";
+        navigator.geolocation.getCurrentPosition((pos) => {
+            const lat = pos.coords.latitude;
+            const lon = pos.coords.longitude;
+            info.innerHTML = "✅ ¡Ubicación detectada con éxito! Lat: " + lat.toFixed(4) + ", Lon: " + lon.toFixed(4);
+            
+            // Recargamos automáticamente la app de Streamlit pasando las coordenadas por parámetros URL
+            const currentUrl = window.parent.location.href.split('?')[0];
+            window.parent.location.href = currentUrl + "?lat=" + lat + "&lon=" + lon;
+        }, (err) => {
+            info.innerHTML = "⚠️ Permiso denegado o GPS desactivado. Actívalo en la configuración de tu celular.";
+        }, { enableHighAccuracy: true });
+    }
+    </script>
+    """
+    components.html(geo_script, height=110)
+
+    # Capturar coordenadas si vienen desde el botón del GPS o usar valores por defecto de San Felipe
+    query_params = st.query_params
+    lat_centro = float(query_params.get("lat", -32.7485))
+    lon_centro = float(query_params.get("lon", -70.7265))
 
     col_m1, col_m2 = st.columns(2)
     with col_m1:
@@ -66,7 +95,7 @@ def render_mapa(supabase):
         
         df_mapa_total = pd.concat([
             df_base_mapa, 
-            pd.DataFrame([{"Patente": "📍 TÚ (Unidad Móvil)", "Propietario": "En Desplazamiento", "Distancia (km)": 0.0, "lat": lat_centro, "lon": lon_centro}])
+            pd.DataFrame([{"Patente": "📍 TÚ (GPS Real)", "Propietario": "Dispositivo en Terreno", "Distancia (km)": 0.0, "lat": lat_centro, "lon": lon_centro}])
         ], ignore_index=True)
 
         st.markdown("### 📍 Mapa Táctico en Vivo (Tu Ubicación vs Objetivos)")
